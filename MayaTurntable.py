@@ -75,7 +75,54 @@ class TurntableGenerator:
 
     def validate_settings(self):
         # check settings before generating turn table
-        
+
 
     def create_turntable(self):
         # Take settings and create Turntable
+        
+
+# Week two TODO: Animation Function Layouts
+    def create_rotation_group(self):
+        #Create Pivot group around selected model
+        pass
+
+    def set_frame_range(self):
+        # apply the selected start and end frames
+        pass
+
+    def animate_object(self):
+        # key the selected models rotation group
+        pass
+
+    def smooth_out_spin(self):
+        # set animation tangents
+        pass
+
+# Week Three: Camera, Video function and Lighting
+
+    def create_camera(self):
+        # create and position the camera
+        pass
+
+    def create_lighting(self):
+        #create presentation lighting
+        pass 
+
+    def set_render_settings(self):
+        # prepare render settigns and sequence 
+        pass
+
+    def save_turntable_video(self):
+        # render and save turntable file out as MP4
+        pass
+
+# Week 04 scene organization and grouping
+    def organize_scene(self):
+        # organize generated features into named groups
+        pass
+
+    def generate_full_turntable(self):
+        #Run and generate turntable
+        pass
+
+class TurntableGeneratorGUI
