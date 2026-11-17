@@ -206,4 +206,136 @@ class TurntableGeneratorGUI(QtWidgets.QDialog):
         self.status_label = QtWidgets.QLabel("week One test")
         self.status_label.setWordWrap(True)
 
-        
+    def create_layout(self):
+        main_layout = QtWidgets.QGroupBox("Selected model")
+
+        model_box = QtWidgets.QGroupBox("Selected Model")
+        model_layout = QtWidgets.QVBoxLayout(model_box)
+        model_layout.addWidget(self.model_label)
+        model_layout.addWidget(self.check_model_btn)
+
+        frame_box = QtWidgets.QGroupBox("Frame Range and Length")
+        frame_layout = QtWidgets.QFormLayout(frame_box)
+        frame_layout.addRow("Start Frame:", self.start_spin)
+        frame_layout.addRow("End Frame:", self.end_spin)
+        frame_layout.addRow("Video Length:", self.length_spin)
+
+        rotation_box = QtWidgets.QGroupBox("Rotation Settings")
+        rotation_layout = QtWidgets.QFormLayout(rotation_box)
+        rotation_layout.addRow("Rotation Speed:", self.speed_spin)
+        rotation_layout.addRow("Rotation Axis:", self.axis_menu)
+        rotation_layout.addRow("Rotation Amount:", self.amount_menu)
+        rotation_layout.addRow("Direction:", self.direction_menu)
+        rotation_layout.addRow(self.smooth_cb)
+
+        output_box = QtWidgets.QGroupBox("Video Output")
+        output_layout = QtWidgets.QGridLayout(output_box)
+        output_layout.addWidget(self.video_name_field, 0, 0, 1, 2)
+        output_layout.addWidget(self.save_video_cb, 1, 0, 1, 2)
+        output_layout.addWidget(self.folder_field, 2, 0)
+        output_layout.addWidget(self.folder_btn, 2, 1)
+
+        main_layout.addWidget(model_box)
+        main_layout.addWidget(frame_box)
+        main_layout.addWidget(rotation_box)
+        main_layout.addWidget(output_box)
+        main_layout.addWidget(self.create_btn)
+        main_layout.addWidget(self.save_btn)
+        main_layout.addWidget(self.status_label)
+
+    def create_connections(self):
+        """Connect GUI buttons and fields to their functions."""
+        self.check_model_btn.clicked.connect(self.update_model_info)
+        self.create_btn.clicked.connect(self.create_turntable)
+        self.save_btn.clicked.connect(self.save_video)
+        self.save_video_cb.stateChanged.connect(self.toggle_save)
+        self.folder_btn.clicked.connect(self.choose_folder)
+
+        self.start_spin.valueChanged.connect(self.update_parameters)
+        self.end_spin.valueChanged.connect(self.update_parameters)
+        self.length_spin.valueChanged.connect(self.update_parameters)
+        self.speed_spin.valueChanged.connect(self.update_parameters)
+        self.axis_menu.currentTextChanged.connect(self.update_parameters)
+        self.amount_menu.currentTextChanged.connect(self.update_parameters)
+        self.direction_menu.currentTextChanged.connect(self.update_parameters)
+        self.smooth_cb.stateChanged.connect(self.update_parameters)
+        self.video_name_field.textChanged.connect(self.update_parameters)
+        self.folder_field.textChanged.connect(self.update_parameters)
+
+    def update_parameters(self):
+        """Copy GUI values into the generator settings."""
+        self.generator.frame_start = self.start_spin.value()
+        self.generator.frame_end = self.end_spin.value()
+        self.generator.video_length = self.length_spin.value()
+        self.generator.rotation_speed = self.speed_spin.value()
+        self.generator.rotation_axis = self.axis_menu.currentText()
+        self.generator.rotation_amount = self.amount_menu.currentText()
+        self.generator.direction = self.direction_menu.currentText()
+        self.generator.smooth_spin = self.smooth_cb.isChecked()
+        self.generator.video_name = self.video_name_field.text()
+        self.generator.output_folder = self.folder_field.text()
+        self.generator.save_video = self.save_video_cb.isChecked()
+
+    def update_model_info(self):
+        """Check selection and show the model's dimensions."""
+        self.update_parameters()
+        result = self.generator.get_model_dimensions()
+
+        if not result:
+            self.model_label.setText("No valid model selected.")
+            return
+
+        center, size = result
+        self.model_label.setText(
+            "Model: " + self.generator.selected_model +
+            "\nSize: " + str(tuple(round(value, 2) for value in size)) +
+            "\nCenter: " + str(tuple(round(value, 2) for value in center))
+        )
+        self.status_label.setText("Model selected and measured successfully.")
+
+    def create_turntable(self):
+        """Run the Week 01 selection and measurement test."""
+        self.update_parameters()
+        result = self.generator.create_turntable()
+
+        if result:
+            self.status_label.setText(
+                "Week 01 test passed. Model is ready for Week 02 animation."
+            )
+        else:
+            self.status_label.setText(
+                "Check the Maya selection and settings, then try again."
+            )
+
+    def toggle_save(self):
+        """Enable video output fields when save is checked."""
+        enabled = self.save_video_cb.isChecked()
+        self.folder_field.setEnabled(enabled)
+        self.folder_btn.setEnabled(enabled)
+        self.save_btn.setEnabled(enabled)
+
+    def choose_folder(self):
+        """Let the artist choose a future video output folder."""
+        folder = QtWidgets.QFileDialog.getExistingDirectory(
+            self, "Choose Turntable Output Folder"
+        )
+        if folder:
+            self.folder_field.setText(folder)
+
+    def save_video(self):
+        """Week 03: call the video rendering and saving function."""
+        # TODO: Connect this button after render output is implemented.
+        self.status_label.setText(
+            "Video saving will be implemented in Week 03.")
+
+    def show_turntable_generator():
+        """Open the GUI inside Maya and replace any previous instance."""
+        global turntable_window
+
+        if "turntable_window" in globals():
+            turntable_window.close()
+            turntable_window.deleteLater()
+
+        turntable_window = TurntableGeneratorGUI()
+        turntable_window.show()
+        return turntable_window
