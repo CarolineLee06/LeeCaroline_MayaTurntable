@@ -61,39 +61,71 @@ class TurntableGenerator:
         self.platform_transform = None
         self.last_output = None
 
+    def _resolve_transform(self, node):
+        if not cmds.objExists(node):
+            return None
+        node_type = cmds.nodeType(node)
+        if node_type == "mesh":
+            parents = cmds.listRelatives(
+                node, parent=True, fullPath=True
+            ) or []
+            return parents[0] if parents else None
+        if node_type == "transform":
+            shapes = cmds.listRelatives(
+                node, shapes=True, noIntermediate=True, fullPath=True
+            ) or []
+            if any(cmds.nodeType(shape) == "mesh" for shape in shapes):
+                return node
+        return None
 
     def get_selected_model(self):
-        selection = cmds.ls(selection=True, long=True)
-        if not selection:
-            cmds.warning("Please select a model first.")
+        selection = cmds.ls(selection=True, long=True, objectsOnly=True) or []
+        transforms = []
+        for node in selection:
+            transform = self._resolve_transform(node)
+            if transform and transform not in transforms:
+                transforms.append(transform)
+        filtered = []
+        for node in transforms:
+            has_selected_parent = any(
+                node.startswith(parent + "|")
+                for parent in transforms
+                if parent != node
+            )
+            if not has_selected_parent:
+                filtered.append(node)
+        if not filtered:
+            cmds.warning("Please select one or more polygon mesh objects.")
             return None
-        node = selection[0]
-        if cmds.nodeType(node) == "mesh":
-            parents = cmds.listRelatives(node, parents=True, fullPath=True)
-            node = parents[0] if parents else None
-        if not node or cmds.nodeType(node) != "transform":
-            cmds.warning("Please select a model transform or mesh.")
-            return None
-        self.selected_model = node
+        self.selected_models = filtered
+        self.selected_model = filtered[0]
         return self.selected_model
 
-    def _resolve_transform(self, node):
-        
-
     def get_model_dimensions(self):
-        model = self.get_selected_model()
-        if not model:
+        if not self.get_selected_model():
             return None
-        bounds = cmds.exactWorldBoundingBox(model)
+        boxes = [
+            cmds.exactWorldBoundingBox(node)
+            for node in self.selected_models
+        ]
+        bounds = [
+            min(box[0] for box in boxes),
+            min(box[1] for box in boxes),
+            min(box[2] for box in boxes),
+            max(box[3] for box in boxes),
+            max(box[4] for box in boxes),
+            max(box[5] for box in boxes),
+        ]
         self.model_center = (
             (bounds[0] + bounds[3]) / 2.0,
             (bounds[1] + bounds[4]) / 2.0,
-            (bounds[2] + bounds[5]) / 2.0
+            (bounds[2] + bounds[5]) / 2.0,
         )
+        self.model_bounds = tuple(bounds)
         self.model_size = (
-            (bounds[3] - bounds[0]),
-            (bounds[4] - bounds[1]),
-            (bounds[5] - bounds[2])
+            bounds[3] - bounds[0],
+            bounds[4] - bounds[1],
+            bounds[5] - bounds[2],
         )
         return self.model_center, self.model_size
 
