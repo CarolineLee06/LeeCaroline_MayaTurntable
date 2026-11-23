@@ -390,6 +390,92 @@ class TurntableGenerator:
         self.generated_nodes.extend([light_transform, light_shape])
         return light_transform
 
+    def _create_studio_floor(self, center, size, radius):
+        if self.model_bounds:
+            min_x, bottom, min_z, max_x, max_y, max_z = self.model_bounds
+            center = ((min_x + max_x) / 2.0, center[1],
+                      (min_z + max_z) / 2.0)
+            width = max(max_x - min_x, max_z - min_z, 1.0)
+        else:
+            bottom = center[1] - (size[1] / 2.0)
+            width = max(size[0], size[2], 1.0)
+        platform_radius = width * 0.72
+        gap = max(width * 0.008, 0.025)
+        tier_heights = (
+            max(platform_radius * 0.025, 0.035),
+            max(platform_radius * 0.035, 0.045),
+            max(platform_radius * 0.055, 0.06),
+        )
+        stack_depth = sum(tier_heights) + gap * 3.0
+        floor_y = bottom - stack_depth - max(radius * 0.02, 0.03)
+        floor_size = max(
+            radius * 10.0, max(size[0], size[2], 1.0) * 5.0
+        )
+        floor, _ = cmds.polyPlane(
+            name="TT_Studio_Floor#",
+            width=floor_size,
+            height=floor_size,
+            subdivisionsX=1,
+            subdivisionsY=1,
+            axis=(0, 1, 0),
+        )
+        cmds.xform(
+            floor, worldSpace=True,
+            translation=(center[0], floor_y, center[2]),
+        )
+
+        material = cmds.shadingNode(
+            "lambert", asShader=True, name="TT_Floor_Material#"
+        )
+        shading_group = cmds.sets(
+            renderable=True, noSurfaceShader=True,
+            empty=True, name="TT_Floor_ShadingGroup#",
+        )
+        cmds.connectAttr(
+            material + ".outColor",
+            shading_group + ".surfaceShader",
+            force=True,
+        )
+        cmds.setAttr(material + ".color", 0.008, 0.008, 0.012,
+                     type="double3")
+        cmds.sets(floor, edit=True, forceElement=shading_group)
+
+        self.floor_transform = floor
+        self.generated_nodes.extend([floor, material, shading_group])
+        return floor
+
+    def create_lighting(self):
+        measured = self._ensure_measurements()
+        if not measured:
+            return []
+
+        center, size = measured
+        radius = max(max(size), 1.0)
+        distance = radius * 2.8
+        light_size = radius * 0.8
+
+        key = self._create_softbox_light(
+            "TT_Key_Softbox#",
+            (center[0] + distance, center[1] + distance,
+             center[2] + distance),
+            center, 1.8, light_size,
+        )
+        fill = self._create_softbox_light(
+            "TT_Fill_Softbox#",
+            (center[0] - distance, center[1] + distance * 0.45,
+             center[2] + distance * 0.7),
+            center, 0.8, light_size * 1.2,
+        )
+        rim = self._create_softbox_light(
+            "TT_Rim_Softbox#",
+            (center[0], center[1] + distance,
+             center[2] - distance),
+            center, 1.5, light_size * 0.75,
+        )
+        floor = self._create_studio_floor(center, size, radius)
+        return [key, fill, rim, floor]
+
+
     def set_render_settings(self):
         # prepare render settigns and sequence
         pass
