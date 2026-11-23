@@ -161,33 +161,130 @@ class TurntableGenerator:
         )[0]
         cmds.delete(constraint, locator)
 
-    def create_turntable(self):
-        if not self.validate_settings():
-            return False
-        result = self.get_model_dimensions()
-        if not result:
-            return False
+    def _fps(self):
+        unit = cmds.currentUnit(query=True, time=True)
+        rates = {
+            "game": 15.0, "film": 24.0, "pal": 25.0, "ntsc": 30.0,
+            "show": 48.0, "palf": 50.0, "ntscf": 60.0,
+        }
+        if unit in rates:
+            return rates[unit]
+        if unit.endswith("fps"):
+            number = unit[:-3]
+            try:
+                return float(number)
+            except ValueError:
+                return 24.0
+        return 24.0
 
-        center, size = result
-        print("turntable setup check")
-        print("selected model:", self.selected_model)
-        print("Model center:", center)
-        print("Model dimensions:", size)
-        print("Rotation amount:", self.calculate_rotation())
-        print("week01 selection and measurement test passed. ")
-        return True
+    def _frame_count_for_length(self):
+        return max(1, int(round(self.video_length * self._fps())))
 
-# Week two TODO: Animation Function Layouts
+    def _ensure_measurements(self):
+        if not self.selected_models:
+            return self.get_model_dimensions()
+        if not all(cmds.objExists(n) for n in self.selected_models):
+            return self.get_model_dimensions()
+        boxes = [
+            cmds.exactWorldBoundingBox(node)
+            for node in self.selected_models
+        ]
+        bounds = [
+            min(b[0] for b in boxes),
+            min(b[1] for b in boxes),
+            min(b[2] for b in boxes),
+            max(b[3] for b in boxes),
+            max(b[4] for b in boxes),
+            max(b[5] for b in boxes),
+        ]
+        self.model_center = tuple(
+            (bounds[i] + bounds[i + 3]) / 2.0
+            for i in range(3)
+        )
+        self.model_bounds = tuple(bounds)
+        self.model_size = tuple(bounds[i + 3] - bounds[i] for i in range(3))
+        return self.model_center, self.model_size
+
     def create_rotation_group(self):
-        pass
+        measured = self.get_model_dimensions()
+        if not measured or not self.model_bounds:
+            return None
+        center, _ = measured
+        group = cmds.group(empty=True, name="TT_Animation_Pivot#")
+        cmds.xForm(group, worldSpace=True, translation=center)
+        for model in list(self.selected_models):
+            if cmds.objExists(model):
+                cmds.parent(model, group)
+        self.create_display_platform(group)
+        self.rotation_group = group
+        self.generated_nodes.append(group)
+        return group
 
+    def create_display_platform(self, parent_group):
+        """Build a tiered pedestal entirely below the lowest mesh point."""
+        if not self.model_bounds:
+            return None
+
+        min_x, min_y, min_z, max_x, max_y, max_z = self.model_bounds
+        center_x = (min_x + max_x) / 2.0
+        center_z = (min_z + max_z) / 2.0
+        width = max(max_x - min_x, max_z - min_z, 1.0)
+        radius = width * 0.72
+        gap = max(width * 0.008, 0.025)
+        tiers = [
+            (radius * 0.84, max(radius * 0.025, 0.035)),
+            (radius * 0.94, max(radius * 0.035, 0.045)),
+            (radius, max(radius * 0.055, 0.06)),
+        ]
+
+        material = cmds.shadingNode(
+            "lambert", asShader=True, name="TT_Platform_Material#"
+        )
+        shading_group = cmds.sets(
+            renderable=True, noSurfaceShader=True,
+            empty=True, name="TT_Platform_ShadingGroup#",
+        )
+        cmds.connectAttr(
+            material + ".outColor", shading_group + ".surfaceShader",
+            force=True,
+        )
+        cmds.setAttr(material + ".color", 0.055, 0.065, 0.08,
+                     type="double3")
+
+        platforms = []
+        tier_top = min_y - gap
+        for index, (tier_radius, tier_height) in enumerate(tiers):
+            tier_center_y = tier_top - tier_height / 2.0
+            platform, _ = cmds.polyCylinder(
+                name="TT_Display_Platform_Tier{}#".format(index + 1),
+                radius=tier_radius, height=tier_height,
+                subdivisionsAxis=96, subdivisionsHeight=1,
+                subdivisionsCaps=2, axis=(0, 1, 0),
+            )
+            cmds.xform(
+                platform, worldSpace=True,
+                translation=(center_x, tier_center_y, center_z),
+            )
+            cmds.sets(platform, edit=True, forceElement=shading_group)
+            cmds.parent(platform, parent_group)
+            platforms.append(platform)
+            tier_top = tier_center_y - tier_height / 2.0 - gap
+
+        self.platform_transform = platforms[0]
+        self.generated_nodes.extend(platforms + [material, shading_group])
+        return platforms[0]
+    
     def set_frame_range(self):
-        # apply the selected start and end frames
-        pass
+        cmds.playbackOptions(
+            minTime=self.frame_start, maxTime=self.frame_end,
+            animationStartTime=self.frame_start,
+            animationEndTime=self.frame_end,
+        )
+        cmds.currentTime(self.frame_start, edit=True)
+
 
     def animate_object(self):
-        # key the selected models rotation group
-        pass
+
 
     def smooth_out_spin(self):
         # set animation tangents
