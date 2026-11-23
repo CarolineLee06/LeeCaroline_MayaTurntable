@@ -1,5 +1,6 @@
 import maya.cmds as cmds
 import maya.OpenMayaUI as omui
+import math
 
 from PySide2 import QtWidgets, QtCore
 from shiboken2 import wrapInstance
@@ -319,9 +320,60 @@ class TurntableGenerator:
         if not measured:
             return None
         center, size = measured
+        platform_radius = max(size[0], size[2], 1.0) * 0.72
+        platform_depth = max(platform_radius * 0.055, 0.06) + 0.11
+        horizontal_radius = max(
+            platform_radius,
+            ((size[0] / 2.0) ** 2 + (size[2] / 2.0) ** 2) ** 0.5,
+        )
+        vertical_radius = size[1] / 2.0 + platform_depth
+        framing_radius = (
+            horizontal_radius ** 2 + vertical_radius ** 2
+        ) ** 0.5
+        camera, shape = cmds.camera(name="TT_Presentation_Camera#")
+        cmds.setAttr(shape + ".focalLength", 35.0)
+        vertical_aperture = (
+            cmds.getAttr(shape + ".verticalFilmAperture") * 25.4
+        )
+        horizontal_aperture = (
+            cmds.getAttr(shape + ".horizontalFilmAperture") * 25.4
+        )
+        focal_length = cmds.getAttr(shape + ".focalLength")
+        vertical_fov = 2.0 * math.atan(
+            vertical_aperture / (2.0 * focal_length)
+        )
+        horizontal_fov = 2.0 * math.atan(
+            horizontal_aperture / (2.0 * focal_length)
+        )
+        limiting_fov = min(vertical_fov, horizontal_fov)
+        distance = framing_radius / max(
+            math.sin(limiting_fov / 2.0), 0.01
+        ) * 1.20
+        direction_length = (2.0 + 0.42 ** 2) ** 0.5
+        direction = (
+            1.0 / direction_length,
+            0.42 / direction_length,
+            1.0 / direction_length,
+        )
+        position = (
+            center[0] + direction[0] * distance,
+            center[1] + direction[1] * distance,
+            center[2] + direction[2] * distance,
+        )
+        target = (
+            center[0], center[1] - platform_depth * 0.35, center[2]
+        )
+        cmds.xform(camera, worldSpace=True, translation=position)
+        self._aim_at_point(camera, target)
 
+        cmds.setAttr(shape + ".nearClipPlane", max(distance * 0.001, 0.01))
+        cmds.setAttr(shape + ".farClipPlane", max(distance * 20.0, 1000.0))
+        self.camera_transform = camera
+        self.camera_shape = shape
+        self.generated_nodes.extend([camera, shape])
+        return camera
 
-    def create_lighting(self):
+    def create_softbox_lighting(self):
         # create presentation lighting
         pass
 
