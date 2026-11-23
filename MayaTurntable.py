@@ -130,7 +130,6 @@ class TurntableGenerator:
         return self.model_center, self.model_size
 
     def validate_settings(self):
-        # check settings before generating turn table
         if self.frame_end <= self.frame_start:
             cmds.warning("End frame value must be greater than start frame.")
             return False
@@ -140,15 +139,29 @@ class TurntableGenerator:
         if self.rotation_speed <= 0:
             cmds.warning("Rotation speed must be greater than 0.")
             return False
+        if self.rotation_axis not in ("X", "Y", "Z"):
+            cmds.warning("Rotation axis must be X, Y, or Z.")
+            return False
+        if self.rotation_amount not in ("Full", "Half"):
+            cmds.warning("Rotation amount must be Full or Half.")
+            return False
         return True
 
     def calculate_rotation(self):
-        if self.rotation_amount == "Half":
-            return 180
-        return 360
+        degrees = 180.0 if self.rotation_amount == "Half" else 360.0
+        degrees *= max(1, int(self.rotation_speed))
+        return degrees * (1.0 if self.direction == "Clockwise" else -1.0)
+
+    def _aim_at_point(self, transform, point):
+        locator = cmds.spaceLocator(name="TT_Temporary_Aim#")[0]
+        cmds.xform(locator, worldSpace=True, translation=point)
+        constraint = cmds.aimConstraint(
+            locator, transform, aimVector=(0, 0, -1),
+            upVector=(0, 1, 0), worldUpType="scene",
+        )[0]
+        cmds.delete(constraint, locator)
 
     def create_turntable(self):
-        # Take settings and create Turntable
         if not self.validate_settings():
             return False
         result = self.get_model_dimensions()
