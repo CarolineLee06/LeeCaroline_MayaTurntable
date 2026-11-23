@@ -7,12 +7,31 @@ from shiboken2 import wrapInstance
 
 def get_main_maya_window():
     pointer = omui.MQtUyil.mainWindow()
+    if not pointer:
+        return None
     return wrapInstance(int(pointer), QtWidgets.QWidget)
+
+
+def _safe_name(value):
+    safe_chars = "abcdefghijklmnopqrstuvwxyz"
+    safe_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
+    result = ""
+    for character in value.strip():
+        if character in safe_chars:
+            result += character
+        else:
+            result += "_"
+    return result.strip("._") or "Turntable"
+
+
+def _unique_name(base):
+    if not cmds.objExists(base):
+        return cmds.createNode("transform", name=base)
+    return cmds.createNode("transform", name=base + "#")
 
 
 class TurntableGenerator:
     def __init__(self):
-
         self.frame_start = 1
         self.frame_end = 120
         self.video_lemgth = 5.0
@@ -27,8 +46,21 @@ class TurntableGenerator:
         self.output_folder = ""
 
         self.selected_model = None
+        self.selected_models = []
         self.model_center = None
         self.model_size = None
+        self.model_bounds = None
+
+        self.rotation_group = None
+        self.camera_transform = None
+        self.camera_shape = None
+        self.generated_root = None
+        self.generated_nodes = []
+        self.stage_group = None
+        self.floor_transform = None
+        self.platform_transform = None
+        self.last_output = None
+
 
     def get_selected_model(self):
         selection = cmds.ls(selection=True, long=True)
@@ -44,6 +76,9 @@ class TurntableGenerator:
             return None
         self.selected_model = node
         return self.selected_model
+
+    def _resolve_transform(self, node):
+        
 
     def get_model_dimensions(self):
         model = self.get_selected_model()
@@ -99,7 +134,6 @@ class TurntableGenerator:
 
 # Week two TODO: Animation Function Layouts
     def create_rotation_group(self):
-        # Create Pivot group around selected model
         pass
 
     def set_frame_range(self):
