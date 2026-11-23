@@ -373,9 +373,22 @@ class TurntableGenerator:
         self.generated_nodes.extend([camera, shape])
         return camera
 
-    def create_softbox_lighting(self):
-        # create presentation lighting
-        pass
+    def create_softbox_lighting(self, name, position, target, intensity, size):
+        light_transform = cmds.createNode("transform", name=name)
+        light_shape = cmds.createNode(
+            "areaLight", name="TT_AreaLightShape#",
+            parent=light_transform,
+        )
+        cmds.xform(
+            light_transform, worldSpace=True, translation=position
+        )
+        cmds.xform(
+            light_transform, worldSpace=True, scale=(size, size, size)
+        )
+        self._aim_at_point(light_transform, target)
+        cmds.setAttr(light_shape + ".intensity", intensity)
+        self.generated_nodes.extend([light_transform, light_shape])
+        return light_transform
 
     def set_render_settings(self):
         # prepare render settigns and sequence
