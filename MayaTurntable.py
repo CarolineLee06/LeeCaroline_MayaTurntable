@@ -475,19 +475,106 @@ class TurntableGenerator:
         floor = self._create_studio_floor(center, size, radius)
         return [key, fill, rim, floor]
 
-
     def set_render_settings(self):
-        # prepare render settigns and sequence
-        pass
+        self.set_frame_range()
+        has_width = cmds.attributeQuery(
+            "width", node="defaultResolution", exists=True
+        )
+        if has_width:
+            cmds.setAttr("defaultResolution.width", 1920)
+            cmds.setAttr("defaultResolution.height", 1080)
+            cmds.setAttr("defaultResolution.deviceAspectRatio", 16.0 / 9.0)
+        cmds.setAttr("defaultRenderGlobals.startFrame", self.frame_start)
+        cmds.setAttr("defaultRenderGlobals.endFrame", self.frame_end)
+        cmds.setAttr("defaultRenderGlobals.animation", 1)
+        cmds.setAttr("defaultRenderGlobals.putFrameBeforeExt", 1)
+        return True
+
+    def render_png_sequence(self):
+        if not self.output_folder:
+            raise RuntimeError("Choose an output for folder before rendering")
+        if not self.camera_shape or not cmds.objExists(self.camera_shape):
+            raise RuntimeError("Create turntable camera before rendering")
+        self.set_render_settings()
+        base = _safe_name(self.video_name)
+        folder = self.output_folder.rstrip("/\\")
+        prefix = folder + "/" + base
+        cmds.setAttr(
+            "defaultRenderGlobals.imageFilePrefix", prefix, type="string"
+        )
+        cmds.setAttr("defaultRenderGlobals.extensionPadding", 4)
+        enum_values = cmds.attributeQuery(
+            "imageFormat", node="defaultRenderGlobals", listEnum=True
+        ) or []
+        if enum_values:
+            formats = enum_values[0].split(":")
+            png_index = next(
+                (i for i, name in enumerate(formats)
+                 if name.lower() == "png"), None
+            )
+            if png_index is not None:
+                cmds.setAttr(
+                    "defaultRenderGlobals.imageFormat", png_index
+                )
+
+        cmds.currentTime(self.frame_start, edit=True)
+        rendered = []
+        for frame in range(self.frame_start, self.frame_end + 1):
+            cmds.currentTime(frame, edit=True)
+            result = cmds.render(
+                camera=self.camera_shape, x=1920, y=1080
+            )
+            rendered.append(result)
+        self.last_output = prefix
+        return prefix
 
     def save_turntable_video(self):
-        # render and save turntable file out as MP4
-        pass
+        if not self.output_folder:
+            raise RuntimeError("Choose an output folder before saving.")
+        base = _safe_name(self.video_name)
+        folder = self.output_folder.rstrip("/\\\\")
+        movie_path = folder + "/" + base + ".mov"
+
+        self.set_render_settings()
+        cmds.currentTime(self.frame_start, edit=True)
+        panels = cmds.getPanel(type="modelPanel") or []
+        for panel in panels:
+            try:
+                cmds.modelEditor(
+                    panel, edit=True, camera=self.camera_transform
+                )
+            except Exception:
+                pass
+        try:
+            result = cmds.playblast(
+                startTime=self.frame_start,
+                endTime=self.frame_end,
+                format="qt",
+                filename=movie_path,
+                compression="H.264",
+                quality=100,
+                percent=100,
+                widthHeight=(1920, 1080),
+                viewer=False,
+                forceOverwrite=True,
+                offScreen=True,
+                showOrnaments=False,
+                clearCache=True,
+                sequenceTime=False,
+                framePadding=4,
+            )
+            self.last_output = result or movie_path
+            return self.last_output
+        except Exception as exc:
+            raise RuntimeError(
+                "Maya could not create an H.264 QuickTime movie. "
+                "Check the codecs available in Maya, or export a PNG "
+                "image sequence instead. Details: {}".format(exc)
+            )
 
 # Week 04 scene organization and grouping
     def organize_scene(self):
-        # organize generated features into named groups
-        pass
+        
 
     def generate_full_turntable(self):
         # Run and generate turntable
