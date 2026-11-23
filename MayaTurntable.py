@@ -221,7 +221,6 @@ class TurntableGenerator:
         return group
 
     def create_display_platform(self, parent_group):
-        """Build a tiered pedestal entirely below the lowest mesh point."""
         if not self.model_bounds:
             return None
 
@@ -282,19 +281,45 @@ class TurntableGenerator:
         )
         cmds.currentTime(self.frame_start, edit=True)
 
-
     def animate_object(self):
-
+        if not self.rotation_group or not cmds.objExists(self.rotation_group):
+            cmds.warning("Create the rotation group before animating.")
+            return False
+        attribute = "Rotate" + self.rotation_axis
+        start_value = cmds.getAttr(self.rotation_group + "." + attribute)
+        end_value = start_value + self.calculate_rotation()
+        cmds.cutKey(self.rotation_group, attribute=attribute, clear=True)
+        cmds.setKeyframe(
+            self.rotation_group, attribute=attribute,
+            time=self.frame_start, value=start_value,
+        )
+        cmds.setKeyframe(
+            self.rotation_group, attribute=attribute,
+            time=self.frame_end, value=end_value,
+        )
+        self.set_frame_range()
+        if self.smooth_spin:
+            self.smooth_out_spin()
+        else:
+            cmds.keyTangent(
+                self.rotation_group, attribute=attribute,
+                edit=True, inTangentType="auto", outTangentType="auto",
+            )
+        return True
 
     def smooth_out_spin(self):
-        # set animation tangents
-        pass
-
-# Week Three: Camera, Video function and Lighting
+        if self.rotation_group and cmds.objExists(self.rotation_group):
+            cmds.keyTangent(
+                self.rotation_group, edit=True,
+                inTangentType="linear", outTangentType="linear",
+            )
 
     def create_camera(self):
-        # create and position the camera
-        pass
+        measured = self._ensure_measurements()
+        if not measured:
+            return None
+        center, size = measured
+
 
     def create_lighting(self):
         # create presentation lighting
