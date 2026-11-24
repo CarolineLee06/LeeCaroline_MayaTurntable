@@ -572,13 +572,81 @@ class TurntableGenerator:
                 "image sequence instead. Details: {}".format(exc)
             )
 
-# Week 04 scene organization and grouping
     def organize_scene(self):
-        
+        if not self.rotation_group or not cmds.ongExists(self.rotation_group):
+            return False
+        root = cmds.group(empty=True, name="Turntable_Setup#")
+        animation_group = cmds.group(empty=True, name="TT_Animation_Grp#")
+        camera_group = cmds.group(empty=True, name="TT_Camera_Grp#")
+        lighting_group = cmds.group(empty=True, name="TT_Lighting_Grp#")
+        stage_group = cmds.group(empty=True, name="TT_Stage_Grp#")
+        cmds.parent(self.rotation_group, animation_group)
+        if self.camera_transform and cmds.objExists(self.camera_transform):
+            cmds.parent(self.camera_transform, camera_group)
+        for node in list(self.generated_nodes):
+            if not cmds.objExists(node) or node == self.rotation_group:
+                continue
+            if cmds.nodeType(node) == "transform":
+                shapes = cmds.listRelatives(
+                    node, shapes=True, fullPath=True
+                ) or []
+                light_types = (
+                    "directionalLight", "pointLight",
+                    "spotLight", "areaLight",
+                )
+                is_light = any(
+                    cmds.nodeType(shape) in light_types
+                    for shape in shapes
+                )
+                if is_light:
+                    try:
+                        cmds.parent(node, lighting_group)
+                    except Exception:
+                        pass
+        if self.floor_transform and cmds.objExists(self.floor_transform):
+            cmds.parent(self.floor_transform, stage_group)
+
+        cmds.parent(
+            animation_group, camera_group, lighting_group,
+            stage_group, root,
+        )
+        self.generated_root = root
+        self.generated_nodes.append(root)
+        return root
 
     def generate_full_turntable(self):
-        # Run and generate turntable
-        pass
+        if not self.validate_settings():
+            return False
+        if not self.get_model_dimensions():
+            return False
+        original_selection = list(self.selected_models)
+        try:
+            self.rotation_group = None
+            self.camera_transform = None
+            self.camera_shape = None
+            self.generated_nodes = []
+            self.stage_group = None
+            self.floor_transform = None
+            self.platform_transform = None
+            if not self.create_rotation_group():
+                return False
+            if not self.animate_object():
+                return False
+            if not self.create_camera():
+                return False
+            self.create_lighting()
+            self.set_render_settings()
+            self.organize_scene()
+            node_to_select = self.generated_root or self.rotation_group
+            cmds.select(node_to_select, replace=True)
+            return True
+        except Exception as error:
+            cmds.warning("Turntable generation failed: " + str(error))
+            try:
+                cmds.select(original_selection, replace=True)
+            except Exception:
+                pass
+            return False
 
 
 class TurntableGeneratorGUI(QtWidgets.QDialog):
