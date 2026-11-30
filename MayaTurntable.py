@@ -7,7 +7,7 @@ from shiboken2 import wrapInstance
 
 
 def get_main_maya_window():
-    pointer = omui.MQtUyil.mainWindow()
+    pointer = omui.MQtUtil.mainWindow()
     if not pointer:
         return None
     return wrapInstance(int(pointer), QtWidgets.QWidget)
@@ -35,7 +35,7 @@ class TurntableGenerator:
     def __init__(self):
         self.frame_start = 1
         self.frame_end = 120
-        self.video_lemgth = 5.0
+        self.video_length = 5.0
         self.rotation_speed = 1
         self.rotation_amount = "Full"
         self.rotation_axis = "Y"
@@ -212,7 +212,7 @@ class TurntableGenerator:
             return None
         center, _ = measured
         group = cmds.group(empty=True, name="TT_Animation_Pivot#")
-        cmds.xForm(group, worldSpace=True, translation=center)
+        cmds.xform(group, worldSpace=True, translation=center)
         for model in list(self.selected_models):
             if cmds.objExists(model):
                 cmds.parent(model, group)
@@ -373,7 +373,7 @@ class TurntableGenerator:
         self.generated_nodes.extend([camera, shape])
         return camera
 
-    def create_softbox_lighting(self, name, position, target, intensity, size):
+    def create_softbox_light(self, name, position, target, intensity, size):
         light_transform = cmds.createNode("transform", name=name)
         light_shape = cmds.createNode(
             "areaLight", name="TT_AreaLightShape#",
@@ -573,7 +573,7 @@ class TurntableGenerator:
             )
 
     def organize_scene(self):
-        if not self.rotation_group or not cmds.ongExists(self.rotation_group):
+        if not self.rotation_group or not cmds.objExists(self.rotation_group):
             return False
         root = cmds.group(empty=True, name="Turntable_Setup#")
         animation_group = cmds.group(empty=True, name="TT_Animation_Grp#")
