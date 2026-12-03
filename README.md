@@ -12,3 +12,6 @@ models for critique or reference. The choice to create just a turntable or to
 save out a video allows for more control on how the tool is utilized. Naming 
 features for groups in the tool and the video save out keeps the tool organized
 and useful for working artists.
+
+
+Git Repository: https://github.com/CarolineLee06/LeeCaroline_MayaTurntable
