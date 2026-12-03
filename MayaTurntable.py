@@ -319,37 +319,47 @@ class TurntableGenerator:
         measured = self._ensure_measurements()
         if not measured:
             return None
+
         center, size = measured
         platform_radius = max(size[0], size[2], 1.0) * 0.72
         platform_depth = max(platform_radius * 0.055, 0.06) + 0.11
         horizontal_radius = max(
             platform_radius,
-            ((size[0] / 2.0) ** 2 + (size[2] / 2.0) ** 2) ** 0.5,
+            ((size[0] / 2.0) ** 2 + (size[2] / 2.0) ** 2) ** 0.5
         )
+
         vertical_radius = size[1] / 2.0 + platform_depth
         framing_radius = (
             horizontal_radius ** 2 + vertical_radius ** 2
         ) ** 0.5
-        camera, shape = cmds.camera(name="TT_Presentation_Camera#")
+        camera, shape = cmds.camera(
+            name="TT_Presentation_Camera#"
+        )
+
         cmds.setAttr(shape + ".focalLength", 35.0)
         vertical_aperture = (
             cmds.getAttr(shape + ".verticalFilmAperture") * 25.4
         )
+
         horizontal_aperture = (
             cmds.getAttr(shape + ".horizontalFilmAperture") * 25.4
         )
+
         focal_length = cmds.getAttr(shape + ".focalLength")
+
         vertical_fov = 2.0 * math.atan(
             vertical_aperture / (2.0 * focal_length)
         )
+
         horizontal_fov = 2.0 * math.atan(
             horizontal_aperture / (2.0 * focal_length)
         )
         limiting_fov = min(vertical_fov, horizontal_fov)
         distance = framing_radius / max(
             math.sin(limiting_fov / 2.0), 0.01
-        ) * 1.20
+        ) * 1.4
         direction_length = (2.0 + 0.42 ** 2) ** 0.5
+
         direction = (
             1.0 / direction_length,
             0.42 / direction_length,
@@ -360,35 +370,30 @@ class TurntableGenerator:
             center[1] + direction[1] * distance,
             center[2] + direction[2] * distance,
         )
-        target = (
-            center[0], center[1] - platform_depth * 0.35, center[2]
-        )
-        cmds.xform(camera, worldSpace=True, translation=position)
-        self._aim_at_point(camera, target)
+        target = center
 
-        cmds.setAttr(shape + ".nearClipPlane", max(distance * 0.001, 0.01))
-        cmds.setAttr(shape + ".farClipPlane", max(distance * 20.0, 1000.0))
+        cmds.xform(
+            camera,
+            worldSpace=True,
+            translation=position
+        )
+
+        self._aim_at_point(camera, target)
+        cmds.setAttr(
+            shape + ".nearClipPlane",
+            max(distance * 0.001, 0.01)
+        )
+
+        cmds.setAttr(
+            shape + ".farClipPlane",
+            max(distance * 20.0, 1000.0)
+        )
         self.camera_transform = camera
         self.camera_shape = shape
-        self.generated_nodes.extend([camera, shape])
-        return camera
 
-    def create_softbox_light(self, name, position, target, intensity, size):
-        light_transform = cmds.createNode("transform", name=name)
-        light_shape = cmds.createNode(
-            "areaLight", name="TT_AreaLightShape#",
-            parent=light_transform,
-        )
-        cmds.xform(
-            light_transform, worldSpace=True, translation=position
-        )
-        cmds.xform(
-            light_transform, worldSpace=True, scale=(size, size, size)
-        )
-        self._aim_at_point(light_transform, target)
-        cmds.setAttr(light_shape + ".intensity", intensity)
-        self.generated_nodes.extend([light_transform, light_shape])
-        return light_transform
+        self.generated_nodes.extend([camera, shape])
+
+        return camera
 
     def _create_studio_floor(self, center, size, radius):
         if self.model_bounds:
@@ -521,10 +526,10 @@ class TurntableGenerator:
         rendered = []
         for frame in range(self.frame_start, self.frame_end + 1):
             cmds.currentTime(frame, edit=True)
-            result = cmds.render(
-                camera=self.camera_shape, x=1920, y=1080
-            )
-            rendered.append(result)
+        result = cmds.render(
+            self.camera_shape, x=1920, y=1080
+        )
+        rendered.append(result)
         self.last_output = prefix
         return prefix
 
