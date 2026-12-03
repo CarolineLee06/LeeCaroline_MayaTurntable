@@ -286,7 +286,7 @@ class TurntableGenerator:
         if not self.rotation_group or not cmds.objExists(self.rotation_group):
             cmds.warning("Create the rotation group before animating.")
             return False
-        attribute = "Rotate" + self.rotation_axis
+        attribute = "rotate" + self.rotation_axis
         start_value = cmds.getAttr(self.rotation_group + "." + attribute)
         end_value = start_value + self.calculate_rotation()
         cmds.cutKey(self.rotation_group, attribute=attribute, clear=True)
@@ -454,19 +454,19 @@ class TurntableGenerator:
         distance = radius * 2.8
         light_size = radius * 0.8
 
-        key = self._create_softbox_light(
+        key = self.create_softbox_light(
             "TT_Key_Softbox#",
             (center[0] + distance, center[1] + distance,
              center[2] + distance),
             center, 1.8, light_size,
         )
-        fill = self._create_softbox_light(
+        fill = self.create_softbox_light(
             "TT_Fill_Softbox#",
             (center[0] - distance, center[1] + distance * 0.45,
              center[2] + distance * 0.7),
             center, 0.8, light_size * 1.2,
         )
-        rim = self._create_softbox_light(
+        rim = self.create_softbox_light(
             "TT_Rim_Softbox#",
             (center[0], center[1] + distance,
              center[2] - distance),
